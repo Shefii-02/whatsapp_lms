@@ -1,91 +1,118 @@
+// lib/widgets/widgets.dart
 import 'package:flutter/material.dart';
-import '../theme/app_theme_2.dart';
+import '../theme/app_theme.dart';
 import '../models/models.dart';
 
-// ──────────────────────────────────────────────────────────────────────────────
-//  WA Avatar  –  emoji circle with optional online ring
-// ──────────────────────────────────────────────────────────────────────────────
+// ─────────────────────────────────────────────────────────────────────────────
+//  WAAvatar  –  initials circle with optional online ring
+// ─────────────────────────────────────────────────────────────────────────────
 class WAAvatar extends StatelessWidget {
-  final String emoji;
-  final double size;
-  final bool isOnline;
-  final bool showRing;
-  final Color ringColor;
+  final String  name;
+  final String? imageUrl;
+  final double  size;
+  final bool    isOnline;
+  final bool    showRing;
+  final Color   ringColor;
 
   const WAAvatar({
     super.key,
-    required this.emoji,
-    this.size = 52,
+    required this.name,
+    this.imageUrl,
+    this.size     = 52,
     this.isOnline = false,
     this.showRing = false,
-    this.ringColor = AppColors.green,
+    this.ringColor = AppColors.green_s,
   });
+
+  String get initials {
+    final parts = name.trim().split(' ');
+    if (parts.length >= 2) {
+      return '${parts[0][0]}${parts[1][0]}'.toUpperCase();
+    }
+    return name.isNotEmpty ? name[0].toUpperCase() : '?';
+  }
 
   @override
   Widget build(BuildContext context) {
+    final c = AppColors.of(context);
     return Stack(
       children: [
         Container(
-          width: size,
+          width:  size,
           height: size,
           decoration: BoxDecoration(
-            color: AppColors.of(context).bg4,
-            shape: BoxShape.circle,
-            border: showRing ? Border.all(color: ringColor, width: 2.5) : null,
+            color:  c.bg4,
+            shape:  BoxShape.circle,
+            border: showRing
+                ? Border.all(color: ringColor, width: 2.5)
+                : null,
           ),
-          alignment: Alignment.center,
-          child: Text(emoji, style: TextStyle(fontSize: size * 0.42)),
+          child: ClipOval(
+            child: imageUrl != null && imageUrl!.isNotEmpty
+                ? Image.network(
+                    imageUrl!,
+                    fit:          BoxFit.cover,
+                    errorBuilder: (_, __, ___) => _fallback(c),
+                  )
+                : _fallback(c),
+          ),
         ),
         if (isOnline)
           Positioned(
-            right: 2,
-            bottom: 2,
+            right: 2, bottom: 2,
             child: Container(
-              width: size * 0.22,
-              height: size * 0.22,
+              width: size * 0.22, height: size * 0.22,
               decoration: BoxDecoration(
-                color: AppColors.of(context).green,
-                shape: BoxShape.circle,
-                border: Border.all(color: AppColors.of(context).bg, width: 2),
+                color:  c.green,
+                shape:  BoxShape.circle,
+                border: Border.all(color: c.bg, width: 2),
               ),
             ),
           ),
       ],
     );
   }
+
+  Widget _fallback(AppColors c) => Center(
+    child: Text(
+      initials,
+      style: TextStyle(
+        color:      c.text,
+        fontWeight: FontWeight.w700,
+        fontSize:   size * 0.32,
+      ),
+    ),
+  );
 }
 
-// ──────────────────────────────────────────────────────────────────────────────
-//  Status Ring  –  arc progress ring for status updates
-// ──────────────────────────────────────────────────────────────────────────────
+// ─────────────────────────────────────────────────────────────────────────────
+//  StatusRing  –  arc progress ring for status/stories
+// ─────────────────────────────────────────────────────────────────────────────
 class StatusRing extends StatelessWidget {
   final String emoji;
   final double progress; // 0..1
   final double size;
-  final bool isMine;
+  final bool   isMine;
 
   const StatusRing({
     super.key,
     required this.emoji,
     this.progress = 1.0,
-    this.size = 56,
-    this.isMine = false,
+    this.size     = 56,
+    this.isMine   = false,
   });
 
   @override
   Widget build(BuildContext context) {
+    final c = AppColors.of(context);
     return SizedBox(
-      width: size,
-      height: size,
+      width: size, height: size,
       child: CustomPaint(
-        painter: _RingPainter(progress: progress, isMine: isMine),
+        painter: _RingPainter(progress: progress, isMine: isMine, green: c.green),
         child: Padding(
           padding: const EdgeInsets.all(3),
           child: Container(
-            decoration: BoxDecoration(
-              color: AppColors.of(context).bg4,
-              shape: BoxShape.circle,
-            ),
+            decoration: BoxDecoration(color: c.bg4, shape: BoxShape.circle),
             child: Center(
               child: Text(emoji, style: TextStyle(fontSize: size * 0.38)),
             ),
@@ -98,24 +125,27 @@ class StatusRing extends StatelessWidget {
 
 class _RingPainter extends CustomPainter {
   final double progress;
-  final bool isMine;
-  _RingPainter({required this.progress, required this.isMine});
+  final bool   isMine;
+  final Color  green;
+  _RingPainter({required this.progress, required this.isMine, required this.green});
 
   @override
   void paint(Canvas canvas, Size size) {
     final rect = Rect.fromLTWH(2, 2, size.width - 4, size.height - 4);
-    final bg = Paint()
-      ..color = const Color(0xFF3B4A54)
-      ..strokeWidth = 2.5
-      ..style = PaintingStyle.stroke;
-    canvas.drawOval(rect, bg);
-    if (progress > 0) {
-      final fg = Paint()
-        ..color = isMine ? const Color(0xFF8696A0) : AppColors.green
+    canvas.drawOval(rect,
+      Paint()
+        ..color       = const Color(0xFF3B4A54)
         ..strokeWidth = 2.5
-        ..style = PaintingStyle.stroke
-        ..strokeCap = StrokeCap.round;
-      canvas.drawArc(rect, -1.5708, 6.2832 * progress, false, fg);
+        ..style       = PaintingStyle.stroke,
+    );
+    if (progress > 0) {
+      canvas.drawArc(rect, -1.5708, 6.2832 * progress, false,
+        Paint()
+          ..color       = isMine ? const Color(0xFF8696A0) : green
+          ..strokeWidth = 2.5
+          ..style       = PaintingStyle.stroke
+          ..strokeCap   = StrokeCap.round,
+      );
     }
   }
 
@@ -124,97 +154,96 @@ class _RingPainter extends CustomPainter {
       old.progress != progress || old.isMine != isMine;
 }
 
-// ──────────────────────────────────────────────────────────────────────────────
-//  Tick Widget  –  ✓ / ✓✓ / ✓✓ (blue)
-// ──────────────────────────────────────────────────────────────────────────────
+// ─────────────────────────────────────────────────────────────────────────────
+//  MessageTicks  —  FIX: all cases handled, no UnimplementedError
+// ─────────────────────────────────────────────────────────────────────────────
 class MessageTicks extends StatelessWidget {
   final MessageStatus status;
   const MessageTicks({super.key, required this.status});
 
   @override
   Widget build(BuildContext context) {
+    final c = AppColors.of(context);
     switch (status) {
-      case MessageStatus.sent:
-        return Icon(Icons.check, size: 14, color: AppColors.of(context).text3);
-      case MessageStatus.delivered:
-        return Icon(
-          Icons.done_all,
-          size: 14,
-          color: AppColors.of(context).text3,
+      case MessageStatus.sending:
+        return SizedBox(
+          width: 14, height: 14,
+          child: CircularProgressIndicator(strokeWidth: 1.5, color: c.text3),
         );
+      case MessageStatus.failed:
+        return Icon(Icons.error_outline, size: 14, color: c.red);
+      case MessageStatus.sent:
+        return Icon(Icons.check, size: 14, color: c.text3);
+      case MessageStatus.delivered:
+        return Icon(Icons.done_all, size: 14, color: c.text3);
       case MessageStatus.read:
-        return Icon(Icons.done_all, size: 14, color: Color(0xFF53BDEB));
+        return Icon(Icons.done_all, size: 14, color: c.blue);
     }
   }
 }
 
-// ──────────────────────────────────────────────────────────────────────────────
-//  Unread Badge
-// ──────────────────────────────────────────────────────────────────────────────
+// ─────────────────────────────────────────────────────────────────────────────
+//  UnreadBadge
+// ─────────────────────────────────────────────────────────────────────────────
 class UnreadBadge extends StatelessWidget {
-  final int count;
+  final int  count;
   final bool muted;
   const UnreadBadge({super.key, required this.count, this.muted = false});
 
   @override
   Widget build(BuildContext context) {
+    final c = AppColors.of(context);
     return Container(
       constraints: const BoxConstraints(minWidth: 20),
       padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
       decoration: BoxDecoration(
-        color: muted
-            ? AppColors.of(context).text3
-            : AppColors.of(context).green,
+        color:        muted ? c.text3 : c.green,
         borderRadius: BorderRadius.circular(10),
       ),
       child: Text(
         count > 99 ? '99+' : '$count',
-        style: TextStyle(
-          color: Colors.white,
-          fontSize: 12,
-          fontWeight: FontWeight.w700,
-        ),
+        style: const TextStyle(
+            color: Colors.white, fontSize: 12, fontWeight: FontWeight.w700),
         textAlign: TextAlign.center,
       ),
     );
   }
 }
 
-// ──────────────────────────────────────────────────────────────────────────────
-//  Search Bar
-// ──────────────────────────────────────────────────────────────────────────────
-
+// ─────────────────────────────────────────────────────────────────────────────
+//  WASearchBar  —  FIX: text color was AppColors.bg (invisible)
+// ─────────────────────────────────────────────────────────────────────────────
 class WASearchBar extends StatelessWidget {
-  final String hint;
+  final String              hint;
   final ValueChanged<String>? onChanged;
 
   const WASearchBar({super.key, this.hint = 'Search', this.onChanged});
 
   @override
   Widget build(BuildContext context) {
+    final c = AppColors.of(context);
     return Container(
-      height: 50,
-      margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      height:  50,
+      margin:  const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
       padding: const EdgeInsets.symmetric(horizontal: 12),
       decoration: BoxDecoration(
-        color: AppColors.of(context).bg,
+        color:        c.bg3,
         borderRadius: BorderRadius.circular(25),
       ),
       child: Row(
         children: [
-           Icon(Icons.search, size: 18, color: AppColors.of(context).text3),
+          Icon(Icons.search, size: 18, color: c.text3),
           const SizedBox(width: 8),
           Expanded(
             child: TextField(
-
               onChanged: onChanged,
-              style:  TextStyle(color: AppColors.of(context).bg, fontSize: 15),
+              // FIX: was AppColors.bg (same as background = invisible)
+              style: TextStyle(color: c.text, fontSize: 15),
               decoration: InputDecoration(
-                fillColor: AppColors.of(context).bg,
-                hintText: hint,
-                hintStyle:  TextStyle(color: AppColors.of(context).text3, fontSize: 15),
-                border: InputBorder.none,
-                isDense: true,
+                hintText:  hint,
+                hintStyle: TextStyle(color: c.text3, fontSize: 15),
+                border:    InputBorder.none,
+                isDense:   true,
               ),
             ),
           ),
@@ -223,99 +252,77 @@ class WASearchBar extends StatelessWidget {
     );
   }
 }
-// ──────────────────────────────────────────────────────────────────────────────
-//  Filter Chip Row
-// ──────────────────────────────────────────────────────────────────────────────
-class FilterChipRow extends StatefulWidget {
-  final List<String> labels;
-  const FilterChipRow({super.key, required this.labels});
 
-  @override
-  State<FilterChipRow> createState() => _FilterChipRowState();
-}
+// ─────────────────────────────────────────────────────────────────────────────
+//  FilterChipRow
+// ─────────────────────────────────────────────────────────────────────────────
+class FilterChipRow extends StatelessWidget {
+  final List<String>       labels;
+  final String             active;
+  final ValueChanged<String> onTap;
 
-class _FilterChipRowState extends State<FilterChipRow> {
-  int _selected = 0;
+  const FilterChipRow({
+    super.key,
+    required this.labels,
+    required this.active,
+    required this.onTap,
+  });
 
   @override
   Widget build(BuildContext context) {
+    final c = AppColors.of(context);
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
       child: Row(
-        mainAxisAlignment: MainAxisAlignment.start,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          ...List.generate(widget.labels.length, (i) {
-            final active = i == _selected;
-            return GestureDetector(
-              onTap: () => setState(() => _selected = i),
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 200),
-                margin: const EdgeInsets.only(right: 8),
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 14,
-                  vertical: 6,
-                ),
-                decoration: BoxDecoration(
-                  color: active
-                      ? AppColors.of(context).greenDark
-                      : AppColors.of(context).bg3,
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                child: Text(
-                  widget.labels[i],
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                    color: active
-                        ? Colors.white
-                        : AppColors.of(context).text,
-                  ),
+        children: labels.map((label) {
+          final isActive = label == active;
+          return GestureDetector(
+            onTap: () => onTap(label),
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 200),
+              margin:   const EdgeInsets.only(right: 8),
+              padding:  const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+              decoration: BoxDecoration(
+                color:        isActive ? c.green : c.bg3,
+                borderRadius: BorderRadius.circular(20),
+              ),
+              child: Text(
+                label,
+                style: TextStyle(
+                  fontSize:   13,
+                  fontWeight: FontWeight.w600,
+                  color:      isActive ? Colors.white : c.text,
                 ),
               ),
-            );
-          }),
-          // GestureDetector(
-          //   child: Container(
-          //     width: 32,
-          //     height: 32,
-          //     decoration: BoxDecoration(
-          //       color: AppColors.of(context).bg3,
-          //       shape: BoxShape.circle,
-          //     ),
-          //     child: Icon(
-          //       Icons.add,
-          //       size: 18,
-          //       color: AppColors.of(context).text2,
-          //     ),
-          //   ),
-          // ),
-        ],
+            ),
+          );
+        }).toList(),
       ),
     );
   }
 }
 
-// ──────────────────────────────────────────────────────────────────────────────
-//  Section Label
-// ──────────────────────────────────────────────────────────────────────────────
+// ─────────────────────────────────────────────────────────────────────────────
+//  SectionLabel
+// ─────────────────────────────────────────────────────────────────────────────
 class SectionLabel extends StatelessWidget {
   final String label;
   const SectionLabel(this.label, {super.key});
 
   @override
   Widget build(BuildContext context) {
+    final c = AppColors.of(context);
     return Container(
-      color: AppColors.of(context).bg2,
+      color: c.bg2,
       width: double.infinity,
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
       child: Text(
         label,
         style: TextStyle(
-          fontSize: 13,
-          fontWeight: FontWeight.w600,
-          color: AppColors.of(context).green,
+          fontSize:    13,
+          fontWeight:  FontWeight.w600,
+          color:       c.green,
           letterSpacing: 0.4,
         ),
       ),
@@ -323,16 +330,16 @@ class SectionLabel extends StatelessWidget {
   }
 }
 
-// ──────────────────────────────────────────────────────────────────────────────
-//  Settings Row
-// ──────────────────────────────────────────────────────────────────────────────
+// ─────────────────────────────────────────────────────────────────────────────
+//  SettingsRow
+// ─────────────────────────────────────────────────────────────────────────────
 class SettingsRow extends StatelessWidget {
-  final Widget leading;
-  final String title;
-  final String? subtitle;
-  final Widget? trailing;
+  final Widget     leading;
+  final String     title;
+  final String?    subtitle;
+  final Widget?    trailing;
   final VoidCallback? onTap;
-  final Color? titleColor;
+  final Color?     titleColor;
 
   const SettingsRow({
     super.key,
@@ -346,10 +353,11 @@ class SettingsRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = AppColors.of(context);
     return InkWell(
-      onTap: onTap,
-      splashColor: AppColors.of(context).bg3,
-      highlightColor: AppColors.of(context).bg3,
+      onTap:           onTap,
+      splashColor:     c.bg3,
+      highlightColor:  c.bg3,
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
         child: Row(
@@ -360,35 +368,21 @@ class SettingsRow extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    title,
-                    style: TextStyle(
-                      fontSize: 16,
-                      color: titleColor ?? AppColors.of(context).text,
-                    ),
-                  ),
+                  Text(title,
+                      style: TextStyle(
+                          fontSize: 16,
+                          color:    titleColor ?? c.text)),
                   if (subtitle != null)
                     Padding(
                       padding: const EdgeInsets.only(top: 2),
-                      child: Text(
-                        subtitle!,
-                        style: TextStyle(
-                          fontSize: 13,
-                          color: AppColors.of(context).text3,
-                        ),
-                      ),
+                      child: Text(subtitle!,
+                          style: TextStyle(fontSize: 13, color: c.text3)),
                     ),
                 ],
               ),
             ),
-            if (trailing != null)
-              trailing!
-            else
-              Icon(
-                Icons.chevron_right,
-                color: AppColors.of(context).text3,
-                size: 20,
-              ),
+            trailing ??
+                Icon(Icons.chevron_right, color: c.text3, size: 20),
           ],
         ),
       ),
@@ -396,38 +390,34 @@ class SettingsRow extends StatelessWidget {
   }
 }
 
-// ──────────────────────────────────────────────────────────────────────────────
-//  Settings Icon Circle
-// ──────────────────────────────────────────────────────────────────────────────
+// ─────────────────────────────────────────────────────────────────────────────
+//  SettingsIcon
+// ─────────────────────────────────────────────────────────────────────────────
 class SettingsIcon extends StatelessWidget {
   final IconData icon;
-  final Color bg;
-  final Color? iconColor;
-  const SettingsIcon(
-    this.icon, {
-    super.key,
-    this.bg = const Color(0xFF2A3942),
-    this.iconColor,
-  });
+  final Color    bg;
+  final Color?   iconColor;
+
+  const SettingsIcon(this.icon,
+      {super.key, this.bg = const Color(0xFF2A3942), this.iconColor});
 
   @override
-  Widget build(BuildContext context) => Container(
-    width: 38,
-    height: 38,
-    decoration: BoxDecoration(color: Colors.white54, shape: BoxShape.circle),
-    child: Icon(
-      icon,
-      size: 20,
-      color: iconColor ?? AppColors.of(context).text2,
-    ),
-  );
+  Widget build(BuildContext context) {
+    final c = AppColors.of(context);
+    return Container(
+      width: 38, height: 38,
+      decoration:
+          const BoxDecoration(color: Colors.white54, shape: BoxShape.circle),
+      child: Icon(icon, size: 20, color: iconColor ?? c.text2),
+    );
+  }
 }
 
-// ──────────────────────────────────────────────────────────────────────────────
-//  WA Toggle (custom switch)
-// ──────────────────────────────────────────────────────────────────────────────
+// ─────────────────────────────────────────────────────────────────────────────
+//  WAToggle  –  custom animated switch
+// ─────────────────────────────────────────────────────────────────────────────
 class WAToggle extends StatefulWidget {
-  final bool value;
+  final bool              value;
   final ValueChanged<bool>? onChanged;
   const WAToggle({super.key, this.value = false, this.onChanged});
 
@@ -437,27 +427,23 @@ class WAToggle extends StatefulWidget {
 
 class _WAToggleState extends State<WAToggle>
     with SingleTickerProviderStateMixin {
-  late bool _val;
+  late bool               _val;
   late AnimationController _ctrl;
-  late Animation<double> _anim;
+  late Animation<double>  _anim;
 
   @override
   void initState() {
     super.initState();
-    _val = widget.value;
+    _val  = widget.value;
     _ctrl = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 200),
-      value: _val ? 1 : 0,
-    );
+        vsync: this,
+        duration: const Duration(milliseconds: 200),
+        value: _val ? 1 : 0);
     _anim = CurvedAnimation(parent: _ctrl, curve: Curves.easeInOut);
   }
 
   @override
-  void dispose() {
-    _ctrl.dispose();
-    super.dispose();
-  }
+  void dispose() { _ctrl.dispose(); super.dispose(); }
 
   void _toggle() {
     setState(() => _val = !_val);
@@ -467,40 +453,28 @@ class _WAToggleState extends State<WAToggle>
 
   @override
   Widget build(BuildContext context) {
+    final c = AppColors.of(context);
     return GestureDetector(
       onTap: _toggle,
       child: AnimatedBuilder(
         animation: _anim,
         builder: (_, __) {
-          final color = Color.lerp(
-            AppColors.of(context).bg4,
-            AppColors.of(context).green,
-            _anim.value,
-          )!;
+          final color = Color.lerp(c.bg4, c.green, _anim.value)!;
           return Container(
-            width: 48,
-            height: 28,
+            width: 48, height: 28,
             decoration: BoxDecoration(
-              color: color,
-              borderRadius: BorderRadius.circular(14),
-            ),
+                color: color, borderRadius: BorderRadius.circular(14)),
             child: Padding(
               padding: const EdgeInsets.all(3),
               child: Align(
                 alignment: Alignment.lerp(
-                  Alignment.centerLeft,
-                  Alignment.centerRight,
-                  _anim.value,
-                )!,
+                    Alignment.centerLeft, Alignment.centerRight, _anim.value)!,
                 child: Container(
-                  width: 22,
-                  height: 22,
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    shape: BoxShape.circle,
-                    boxShadow: [
-                      BoxShadow(color: Colors.black26, blurRadius: 4),
-                    ],
+                  width: 22, height: 22,
+                  decoration: const BoxDecoration(
+                    color:  Colors.white,
+                    shape:  BoxShape.circle,
+                    boxShadow: [BoxShadow(color: Colors.black26, blurRadius: 4)],
                   ),
                 ),
               ),
@@ -512,11 +486,11 @@ class _WAToggleState extends State<WAToggle>
   }
 }
 
-// ──────────────────────────────────────────────────────────────────────────────
-//  WA Bottom Nav Bar
-// ──────────────────────────────────────────────────────────────────────────────
+// ─────────────────────────────────────────────────────────────────────────────
+//  WABottomNav
+// ─────────────────────────────────────────────────────────────────────────────
 class WABottomNav extends StatelessWidget {
-  final int currentIndex;
+  final int              currentIndex;
   final ValueChanged<int> onTap;
 
   const WABottomNav({
@@ -526,22 +500,19 @@ class WABottomNav extends StatelessWidget {
   });
 
   static const _items = [
-    {'icon': Icons.chat, 'label': 'Chats'},
-    {'icon': Icons.update, 'label': 'Updates'},
-    // {'icon': Icons.call_outlined,'label': 'Calls'},
-    {'icon': Icons.money, 'label': 'Payments'},
-    // {'icon': Icons.video_collection_outlined,'label': 'My Course'},
-    {'icon': Icons.settings_outlined, 'label': 'Settings'},
+    {'icon': Icons.chat,             'label': 'Chats'},
+    {'icon': Icons.update,           'label': 'Updates'},
+    {'icon': Icons.money,            'label': 'Payments'},
+    {'icon': Icons.settings_outlined,'label': 'Settings'},
   ];
 
   @override
   Widget build(BuildContext context) {
+    final c = AppColors.of(context);
     return Container(
       decoration: BoxDecoration(
-        color: AppColors.of(context).bg2,
-        border: Border(
-          top: BorderSide(color: AppColors.of(context).divider, width: 0.5),
-        ),
+        color:  c.bg2,
+        border: Border(top: BorderSide(color: c.divider, width: 0.5)),
       ),
       child: SafeArea(
         top: false,
@@ -550,53 +521,25 @@ class WABottomNav extends StatelessWidget {
           child: Row(
             children: List.generate(_items.length, (i) {
               final active = i == currentIndex;
-              final item = _items[i];
+              final item   = _items[i];
               return Expanded(
                 child: InkWell(
                   onTap: () => onTap(i),
-                  child: Stack(
-                    alignment: Alignment.center,
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Icon(
-                            item['icon'] as IconData,
-                            size: 22,
-                            color: active
-                                ? AppColors.of(context).green
-                                : AppColors.of(context).text3,
-                          ),
-                          const SizedBox(height: 3),
-                          Text(
-                            item['label'] as String,
-                            style: TextStyle(
-                              fontSize: 10,
-                              color: active
-                                  ? AppColors.of(context).green
-                                  : AppColors.of(context).text3,
-                              fontWeight: active
-                                  ? FontWeight.w600
-                                  : FontWeight.normal,
-                            ),
-                          ),
-                        ],
-                      ),
-                      // badge on Chats tab
-                      // if (i == 3)
-                      // Positioned(
-                      //   top: 6,
-                      //   right: 18,
-                      //   child: Container(
-                      //     padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
-                      //     decoration: BoxDecoration(
-                      //       color: AppColors.of(context).green,
-                      //       borderRadius: BorderRadius.circular(8),
-                      //     ),
-                      //     child: Text('7',
-                      //       style: TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.w700)),
-                      //   ),
-                      // ),
+                      Icon(item['icon'] as IconData,
+                          size:  22,
+                          color: active ? c.green : c.text3),
+                      const SizedBox(height: 3),
+                      Text(item['label'] as String,
+                          style: TextStyle(
+                            fontSize:   10,
+                            color:      active ? c.green : c.text3,
+                            fontWeight: active
+                                ? FontWeight.w600
+                                : FontWeight.normal,
+                          )),
                     ],
                   ),
                 ),
@@ -609,17 +552,17 @@ class WABottomNav extends StatelessWidget {
   }
 }
 
-// ──────────────────────────────────────────────────────────────────────────────
-//  Announce Card  (Updates screen)
-// ──────────────────────────────────────────────────────────────────────────────
+// ─────────────────────────────────────────────────────────────────────────────
+//  AnnounceCard  (Updates screen)
+// ─────────────────────────────────────────────────────────────────────────────
 class AnnounceCard extends StatelessWidget {
   final String emoji;
   final String tag;
   final String title;
   final String desc;
   final String date;
-  final Color gradientStart;
-  final Color gradientEnd;
+  final Color  gradientStart;
+  final Color  gradientEnd;
 
   const AnnounceCard({
     super.key,
@@ -634,12 +577,11 @@ class AnnounceCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = AppColors.of(context);
     return Container(
       margin: const EdgeInsets.fromLTRB(12, 0, 12, 12),
       decoration: BoxDecoration(
-        color: AppColors.of(context).bg2,
-        borderRadius: BorderRadius.circular(16),
-      ),
+          color: c.bg2, borderRadius: BorderRadius.circular(16)),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -647,55 +589,40 @@ class AnnounceCard extends StatelessWidget {
             height: 110,
             decoration: BoxDecoration(
               gradient: LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
+                begin:  Alignment.topLeft,
+                end:    Alignment.bottomRight,
                 colors: [gradientStart, gradientEnd],
               ),
-              borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+              borderRadius:
+                  const BorderRadius.vertical(top: Radius.circular(16)),
             ),
             alignment: Alignment.center,
-            child: Text(emoji, style: TextStyle(fontSize: 48)),
+            child: Text(emoji, style: const TextStyle(fontSize: 48)),
           ),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  tag,
-                  style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.of(context).green,
-                    letterSpacing: 0.8,
-                  ),
-                ),
+                Text(tag,
+                    style: TextStyle(
+                        fontSize:    11,
+                        fontWeight:  FontWeight.w700,
+                        color:       c.green,
+                        letterSpacing: 0.8)),
                 const SizedBox(height: 4),
-                Text(
-                  title,
-                  style: TextStyle(
-                    fontSize: 17,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.of(context).text,
-                  ),
-                ),
+                Text(title,
+                    style: TextStyle(
+                        fontSize:   17,
+                        fontWeight: FontWeight.w700,
+                        color:      c.text)),
                 const SizedBox(height: 6),
-                Text(
-                  desc,
-                  style: TextStyle(
-                    fontSize: 14,
-                    color: AppColors.of(context).text2,
-                    height: 1.5,
-                  ),
-                ),
+                Text(desc,
+                    style: TextStyle(
+                        fontSize: 14, color: c.text2, height: 1.5)),
                 const SizedBox(height: 8),
-                Text(
-                  date,
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: AppColors.of(context).text3,
-                  ),
-                ),
+                Text(date,
+                    style: TextStyle(fontSize: 12, color: c.text3)),
               ],
             ),
           ),

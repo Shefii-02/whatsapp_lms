@@ -1,103 +1,105 @@
-import 'package:dummy_app/screens/payments_screen.dart';
+// lib/screens/home_shell.dart
 import 'package:flutter/material.dart';
-import '../theme/app_theme_2.dart';
+import '../theme/app_theme.dart';
 import '../widgets/widgets.dart';
-import 'chats_screen.dart';
-import 'calls_screen.dart';
-import 'updates_screen.dart';
-import 'settings_screen.dart';
+import 'chat/chats_screen.dart';
 
-class HomeShell extends StatefulWidget {
-  const HomeShell({super.key});
-  @override
-  State<HomeShell> createState() => _HomeShellState();
-}
-
-class _HomeShellState extends State<HomeShell> {
-  int _currentIndex = 0; // Start on Chats tab
-
-  static const _screens = [
-    ChatsScreen(),
-    UpdatesScreen(),
-    // CallsScreen(),
-    PaymentsScreen(),
-    // _CommunitiesPlaceholder(),
-    SettingsScreen(),
-  ];
-
+// ── Stub screens (replace with real ones when ready) ──────────────────────────
+class UpdatesScreen extends StatelessWidget {
+  const UpdatesScreen({super.key});
   @override
   Widget build(BuildContext context) {
+    final c = AppColors.of(context);
     return Scaffold(
-      backgroundColor: AppColors.of(context).bg,
-      body: IndexedStack(index: _currentIndex, children: _screens),
-      bottomNavigationBar: WABottomNav(
-        currentIndex: _currentIndex,
-        onTap: (i) => setState(() => _currentIndex = i),
+      backgroundColor: c.bg,
+      appBar: AppBar(
+        backgroundColor: c.bg2,
+        title: Text('Updates', style: TextStyle(color: c.text, fontWeight: FontWeight.bold)),
+      ),
+      body: Center(
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          const Text('📢', style: TextStyle(fontSize: 64)),
+          const SizedBox(height: 16),
+          Text('Updates coming soon', style: TextStyle(color: c.text2, fontSize: 16)),
+        ]),
       ),
     );
   }
 }
 
-// Placeholder for Communities tab
-class _CommunitiesPlaceholder extends StatelessWidget {
-  const _CommunitiesPlaceholder();
+class PaymentsScreen extends StatelessWidget {
+  const PaymentsScreen({super.key});
+  @override
+  Widget build(BuildContext context) {
+    final c = AppColors.of(context);
+    return Scaffold(
+      backgroundColor: c.bg,
+      appBar: AppBar(
+        backgroundColor: c.bg2,
+        title: Text('Payments', style: TextStyle(color: c.text, fontWeight: FontWeight.bold)),
+      ),
+      body: Center(
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          const Text('💳', style: TextStyle(fontSize: 64)),
+          const SizedBox(height: 16),
+          Text('Payments coming soon', style: TextStyle(color: c.text2, fontSize: 16)),
+        ]),
+      ),
+    );
+  }
+}
+
+class SettingsScreen extends StatelessWidget {
+  const SettingsScreen({super.key});
+  @override
+  Widget build(BuildContext context) {
+    final c = AppColors.of(context);
+    return Scaffold(
+      backgroundColor: c.bg,
+      appBar: AppBar(
+        backgroundColor: c.bg2,
+        title: Text('Settings', style: TextStyle(color: c.text, fontWeight: FontWeight.bold)),
+      ),
+      body: Center(
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          const Text('⚙️', style: TextStyle(fontSize: 64)),
+          const SizedBox(height: 16),
+          Text('Settings coming soon', style: TextStyle(color: c.text2, fontSize: 16)),
+        ]),
+      ),
+    );
+  }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+//  HomeShell  –  bottom-nav host
+// ─────────────────────────────────────────────────────────────────────────────
+class HomeShell extends StatefulWidget {
+  const HomeShell({super.key});
+
+  @override
+  State<HomeShell> createState() => _HomeShellState();
+}
+
+class _HomeShellState extends State<HomeShell> {
+  int _currentIndex = 0;
+
+  static const _screens = [
+    ChatsScreen(),
+    UpdatesScreen(),
+    PaymentsScreen(),
+    SettingsScreen(),
+  ];
 
   @override
   Widget build(BuildContext context) {
+    final c = AppColors.of(context);
     return Scaffold(
-      backgroundColor: AppColors.of(context).bg,
-      body: SafeArea(
-        child: Column(
-          children: [
-            Container(
-              color: AppColors.of(context).bg2,
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-              child:  Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      'Communities',
-                      style: TextStyle(
-                        fontSize: 22,
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.of(context).text,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            Expanded(
-              child: Center(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text('👥', style: TextStyle(fontSize: 72)),
-                    SizedBox(height: 16),
-                    Text(
-                      'Stay connected with\nyour communities',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontSize: 18,
-                        color: AppColors.of(context).text,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    SizedBox(height: 8),
-                    Text(
-                      'Groups make it easy to connect with\npeople you interact with often.',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontSize: 14,
-                        color: AppColors.of(context).text3,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ],
-        ),
+      backgroundColor: c.bg,
+      body: IndexedStack(index: _currentIndex, children: _screens),
+      bottomNavigationBar: WABottomNav(
+        currentIndex: _currentIndex,
+        onTap: (i) => setState(() => _currentIndex = i),
       ),
     );
   }

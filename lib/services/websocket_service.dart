@@ -1,41 +1,38 @@
+// lib/services/websocket_service.dart
 import 'dart:async';
 import 'dart:convert';
 import 'package:web_socket_channel/web_socket_channel.dart';
-import '../config/api_config.dart';
+import '../config/app_config.dart';
 
-typedef WebSocketEventCallback = void Function(String event, String channel, Map<String, dynamic> data);
+typedef WebSocketEventCallback = void Function(
+    String event, String channel, Map<String, dynamic> data);
 
 class WebSocketService {
   WebSocketChannel? _channel;
-  bool _isConnected = false;
-  bool _isConnecting = false;
-  final Set<String> _subscribedChannels = {};
-  final List<WebSocketEventCallback> _listeners = [];
+  bool              _isConnected  = false;
+  bool              _isConnecting = false;
+  final Set<String>                   _subscribedChannels = {};
+  final List<WebSocketEventCallback>  _listeners          = [];
   Timer? _reconnectTimer;
   Timer? _pingTimer;
 
   bool get isConnected => _isConnected;
 
-  // Stream controller to broadcast connectivity changes
-  final StreamController<bool> _connectionStateController = StreamController<bool>.broadcast();
-  Stream<bool> get connectionStateStream => _connectionStateController.stream;
+  final _connectionStateCtrl = StreamController<bool>.broadcast();
+  Stream<bool> get connectionStateStream => _connectionStateCtrl.stream;
 
-  // ── Connection logic ──────────────────────────────────────────────────────
-
+  // ── Connect ───────────────────────────────────────────────────────────────
   void connect() {
     if (_isConnected || _isConnecting) return;
     _isConnecting = true;
-
     try {
-      final wsUrl = Uri.parse(ApiConfig.reverbWsUrl);
-      _channel = WebSocketChannel.connect(wsUrl);
-
+      _channel = WebSocketChannel.connect(Uri.parse(AppConfig.reverbWsUrl));
       _channel!.stream.listen(
-        (message) => _onMessageReceived(message as String),
-        onDone: _onConnectionClosed,
-        onError: (error) => _onConnectionError(error),
+        (msg) => _onMessageReceived(msg as String),
+        onDone:  _onConnectionClosed,
+        onError: _onConnectionError,
       );
-    } catch (e) {
+    } catch (_) {
       _isConnecting = false;
       _scheduleReconnect();
     }
@@ -45,145 +42,101 @@ class WebSocketService {
     _reconnectTimer?.cancel();
     _pingTimer?.cancel();
     _channel?.sink.close();
-    _isConnected = false;
+    _isConnected  = false;
     _isConnecting = false;
     _subscribedChannels.clear();
-    _connectionStateController.add(false);
+    _connectionStateCtrl.add(false);
   }
 
-  // ── Channel Subscriptions ─────────────────────────────────────────────────
-
+  // ── Channel subscribe / unsubscribe ───────────────────────────────────────
   void subscribe(String channelName) {
     _subscribedChannels.add(channelName);
     if (_isConnected) {
-      final payload = {
-        'event': 'pusher:subscribe',
-        'data': {
-          'channel': channelName,
-        }
-      };
-      _sendPayload(payload);
+      _send({'event': 'pusher:subscribe', 'data': {'channel': channelName}});
     }
   }
 
   void unsubscribe(String channelName) {
     _subscribedChannels.remove(channelName);
     if (_isConnected) {
-      final payload = {
-        'event': 'pusher:unsubscribe',
-        'data': {
-          'channel': channelName,
-        }
-      };
-      _sendPayload(payload);
+      _send({'event': 'pusher:unsubscribe', 'data': {'channel': channelName}});
     }
   }
 
-  // ── Listener Registration ─────────────────────────────────────────────────
+  // ── Listeners ─────────────────────────────────────────────────────────────
+  void addListener(WebSocketEventCallback cb)    => _listeners.add(cb);
+  void removeListener(WebSocketEventCallback cb) => _listeners.remove(cb);
 
-  void addListener(WebSocketEventCallback callback) {
-    _listeners.add(callback);
-  }
-
-  void removeListener(WebSocketEventCallback callback) {
-    _listeners.remove(callback);
-  }
-
-  // ── Internal Helpers ──────────────────────────────────────────────────────
-
-  void _sendPayload(Map<String, dynamic> payload) {
+  // ── Internals ─────────────────────────────────────────────────────────────
+  void _send(Map<String, dynamic> payload) {
     if (_channel != null && _isConnected) {
       _channel!.sink.add(jsonEncode(payload));
     }
   }
 
-  void _onMessageReceived(String rawMessage) {
+  void _onMessageReceived(String raw) {
     try {
-      final Map<String, dynamic> dataMap = jsonDecode(rawMessage);
-      final event = dataMap['event'] as String?;
-      final channel = dataMap['channel'] as String? ?? '';
-      
+      final dataMap = jsonDecode(raw) as Map<String, dynamic>;
+      final event   = dataMap['event'] as String?;
       if (event == null) return;
 
-      // Handle Pusher system events
       if (event == 'pusher:connection_established') {
-        _isConnected = true;
+        _isConnected  = true;
         _isConnecting = false;
-        _connectionStateController.add(true);
+        _connectionStateCtrl.add(true);
         _startPingCycle();
-        _resubscribeToChannels();
+        _resubscribeAll();
         return;
       }
+      if (event == 'pusher:ping') { _send({'event': 'pusher:pong'}); return; }
+      if (event == 'pusher:error') return;
 
-      if (event == 'pusher:ping') {
-        _sendPayload({'event': 'pusher:pong'});
-        return;
+      final channel  = dataMap['channel'] as String? ?? '';
+      dynamic ed     = dataMap['data'];
+      Map<String, dynamic> parsed = {};
+      if (ed is String) {
+        try { parsed = jsonDecode(ed) as Map<String, dynamic>; } catch (_) {}
+      } else if (ed is Map<String, dynamic>) {
+        parsed = ed;
       }
 
-      if (event == 'pusher:error') {
-        return;
-      }
-
-      // Parse payload data (Pusher sends data property as a JSON string)
-      dynamic eventData = dataMap['data'];
-      Map<String, dynamic> parsedData = {};
-      if (eventData is String) {
-        try {
-          parsedData = jsonDecode(eventData) as Map<String, dynamic>;
-        } catch (_) {}
-      } else if (eventData is Map<String, dynamic>) {
-        parsedData = eventData;
-      }
-
-      // Notify external listeners
-      for (final listener in List.of(_listeners)) {
-        listener(event, channel, parsedData);
+      for (final l in List.of(_listeners)) {
+        l(event, channel, parsed);
       }
     } catch (_) {}
   }
 
   void _onConnectionClosed() {
-    _isConnected = false;
+    _isConnected  = false;
     _isConnecting = false;
-    _connectionStateController.add(false);
+    _connectionStateCtrl.add(false);
     _pingTimer?.cancel();
     _scheduleReconnect();
   }
 
-  void _onConnectionError(dynamic error) {
-    _isConnected = false;
+  void _onConnectionError(dynamic _) {
+    _isConnected  = false;
     _isConnecting = false;
-    _connectionStateController.add(false);
+    _connectionStateCtrl.add(false);
     _channel?.sink.close();
     _scheduleReconnect();
   }
 
   void _scheduleReconnect() {
     _reconnectTimer?.cancel();
-    _reconnectTimer = Timer(const Duration(seconds: 5), () {
-      connect();
-    });
+    _reconnectTimer = Timer(const Duration(seconds: 5), connect);
   }
 
   void _startPingCycle() {
     _pingTimer?.cancel();
-    // Reverb expects a ping every 30-120 seconds to keep connection alive
-    _pingTimer = Timer.periodic(const Duration(seconds: 45), (timer) {
-      if (_isConnected) {
-        _sendPayload({'event': 'pusher:ping'});
-      }
+    _pingTimer = Timer.periodic(const Duration(seconds: 45), (_) {
+      if (_isConnected) _send({'event': 'pusher:ping'});
     });
   }
 
-  void _resubscribeToChannels() {
-    for (final channel in _subscribedChannels) {
-      final payload = {
-        'event': 'pusher:subscribe',
-        'data': {
-          'channel': channel,
-        }
-      };
-      _sendPayload(payload);
+  void _resubscribeAll() {
+    for (final ch in _subscribedChannels) {
+      _send({'event': 'pusher:subscribe', 'data': {'channel': ch}});
     }
   }
 }

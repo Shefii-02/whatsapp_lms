@@ -1,206 +1,228 @@
+// lib/theme/app_theme.dart
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 // ─────────────────────────────────────────────────────────────────────────────
-//  AppColors — semantic tokens, resolved per brightness
+//  AppColors — supports BOTH:
+//    • AppColors.of(context)  for theme-aware screens (welcome, register, otp…)
+//    • AppColors.green        static constants for non-widget code
 // ─────────────────────────────────────────────────────────────────────────────
-class AppColors {
+class AppColors extends ThemeExtension<AppColors> {
   final Color bg;
   final Color bg2;
   final Color bg3;
   final Color bg4;
+  final Color msgOut;
+  final Color msgIn;
   final Color text;
   final Color text2;
   final Color text3;
-  final Color msgOut;
-  final Color msgIn;
-  final Color divider;
-  final Color inputBg;
-  final Color headerBg;
   final Color green;
   final Color greenDark;
-  final Color blue;
+  final Color greenL;
   final Color red;
-  final Color yellow;
+  final Color blue;
+  final Color divider;
+  final Color reactionBg;
 
-  const AppColors._({
+  const AppColors({
     required this.bg,
     required this.bg2,
     required this.bg3,
     required this.bg4,
+    required this.msgOut,
+    required this.msgIn,
     required this.text,
     required this.text2,
     required this.text3,
-    required this.msgOut,
-    required this.msgIn,
-    required this.divider,
-    required this.inputBg,
-    required this.headerBg,
     required this.green,
     required this.greenDark,
-    required this.blue,
+    required this.greenL,
     required this.red,
-    required this.yellow,
+    required this.blue,
+    required this.divider,
+    required this.reactionBg,
   });
 
-  // ── Dark (default WhatsApp dark) ────────────────────────────────────────────
-  static const dark = AppColors._(
-    bg: Color(0xFF111B21),
-    bg2: Color(0xFF1F2C34),
-    bg3: Color(0xFF2A3942),
-    bg4: Color(0xFF3B4A54),
-    text: Color(0xFFE9EDEF),
-    text2: Color(0xFF8696A0),
-    text3: Color(0xFF667781),
-    msgOut: Color(0xFF005C4B),
-    msgIn: Color(0xFF1F2C34),
-    divider: Color(0xFF2A3942),
-    inputBg: Color(0xFF2A3942),
-    headerBg: Color(0xFF1F2C34),
-    green: Color(0xFF00A884),
-    greenDark: Color(0xFF025144),
-    blue: Color(0xFF53BDEB),
-    red: Color(0xFFF15C6D),
-    yellow: Color(0xFFFFD279),
-  );
-
-  // ── Light ────────────────────────────────────────────────────────────────────
-  static const light = AppColors._(
-    bg: Color(0xFFECE5DD), // WhatsApp light chat wallpaper
-    bg2: Color(0xFFFFFFFF),
-    bg3: Color(0xFFF0F2F5),
-    bg4: Color(0xFFDDE1E7),
-    text: Color(0xFF111B21),
-    text2: Color(0xFF54656F),
-    text3: Color(0xFF8696A0),
-    msgOut: Color(0xFFDCF8C6),
-    msgIn: Color(0xFFFFFFFF),
-    divider: Color(0xFFE9EDEF),
-    inputBg: Color(0xFFF0F2F5),
-    headerBg: Color(0xFF008069), // WhatsApp green header in light
-    green: Color(0xFF25D366),
-    greenDark: Color(0xFF075E54),
-    blue: Color(0xFF34B7F1),
-    red: Color(0xFFEB4D4D),
-    yellow: Color(0xFFFFD279),
-  );
-
+  // ── Convenience accessor ──────────────────────────────────────────────────
   static AppColors of(BuildContext context) {
-    final brightness = Theme.of(context).brightness;
-    return brightness == Brightness.dark ? dark : light;
+    return Theme.of(context).extension<AppColors>()!;
   }
-}
 
-// ─────────────────────────────────────────────────────────────────────────────
-//  ThemeData factory
-// ─────────────────────────────────────────────────────────────────────────────
-class AppTheme {
-  static const appName = 'Nexus App';
+  // ── Static constants (dark palette) — keep for non-widget code ────────────
+  static const Color staticBg       = Color(0xFF0B141A);
+  static const Color staticBg2      = Color(0xFF1F2C34);
+  static const Color staticBg3      = Color(0xFF2A3942);
+  static const Color staticBg4      = Color(0xFF182229);
+  static const Color staticMsgOut   = Color(0xFF005C4B);
+  static const Color staticMsgIn    = Color(0xFF1F2C34);
+  static const Color staticText     = Color(0xFFE9EDEF);
+  static const Color staticText2    = Color(0xFF8696A0);
+  static const Color staticText3    = Color(0xFF667781);
 
-  static ThemeData dark() => _build(Brightness.dark, AppColors.dark);
-  static ThemeData light() => _build(Brightness.light, AppColors.light);
+  // These match the static names used by widgets.dart / chat_screen.dart
+  // e.g. AppColors.green, AppColors.bg, AppColors.text2, etc.
+  static const Color bg_s         = Color(0xFF0B141A);
+  static const Color bg2_s        = Color(0xFF1F2C34);
+  static const Color bg3_s        = Color(0xFF2A3942);
+  static const Color bg4_s        = Color(0xFF182229);
+  static const Color msgOut_s     = Color(0xFF005C4B);
+  static const Color msgIn_s      = Color(0xFF1F2C34);
+  static const Color text_s       = Color(0xFFE9EDEF);
+  static const Color text2_s      = Color(0xFF8696A0);
+  static const Color text3_s      = Color(0xFF667781);
+  static const Color green_s      = Color(0xFF00A884);
+  static const Color greenDark_s  = Color(0xFF075E54);
+  static const Color greenL_s       = Color(0xFF06CF9C);
+  static const Color red_s          = Color(0xFFFF3B30);
+  static const Color blue_s     = Color(0xFF53BDEB);
+  static const Color divider_s    = Color(0xFF2A3942);
+  static const Color reactionBg_s = Color(0xFF233138);
 
-  static ThemeData _build(Brightness brightness, AppColors c) {
-    final isDark = brightness == Brightness.dark;
-    return ThemeData(
-      useMaterial3: false,
-      brightness: brightness,
-      scaffoldBackgroundColor: c.bg,
-      primaryColor: c.green,
-      colorScheme: ColorScheme(
-        brightness: brightness,
-        primary: c.green,
-        onPrimary: Colors.white,
-        secondary: c.blue,
-        onSecondary: Colors.white,
-        error: c.red,
-        onError: Colors.white,
-        surface: c.bg2,
-        onSurface: c.text,
-      ),
-      appBarTheme: AppBarTheme(
-        backgroundColor: isDark ? c.bg2 : c.headerBg,
-        foregroundColor: Colors.white,
-        elevation: 0,
-        systemOverlayStyle: isDark
-            ? SystemUiOverlayStyle.light
-            : SystemUiOverlayStyle.light,
-        iconTheme: IconThemeData(color: Colors.white),
-        titleTextStyle: TextStyle(
-          color: Colors.white,
-          fontSize: 19,
-          fontWeight: FontWeight.w700,
-        ),
-      ),
-      dividerColor: c.divider,
-      fontFamily: 'SF Pro Text',
-      inputDecorationTheme: InputDecorationTheme(
-        hintStyle: TextStyle(color: c.text3, fontSize: 15),
-        border: InputBorder.none,
-        isDense: true,
-      ),
-      elevatedButtonTheme: ElevatedButtonThemeData(
-        style: ElevatedButton.styleFrom(
-          backgroundColor: c.green,
-          foregroundColor: Colors.white,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(25),
-          ),
-          textStyle: TextStyle(fontWeight: FontWeight.w700, fontSize: 16),
-        ),
-      ),
-      bottomNavigationBarTheme: BottomNavigationBarThemeData(
-        backgroundColor: isDark ? c.bg2 : c.bg2,
-        selectedItemColor: c.green,
-        unselectedItemColor: c.text3,
-      ),
-      switchTheme: SwitchThemeData(
-        thumbColor: WidgetStateProperty.all(Colors.white),
-        trackColor: WidgetStateProperty.resolveWith(
-          (states) => states.contains(WidgetState.selected) ? c.green : c.bg4,
-        ),
-      ),
+  // ── Dark theme instance ───────────────────────────────────────────────────
+  static const AppColors dark = AppColors(
+    bg:         Color(0xFF0B141A),
+    bg2:        Color(0xFF1F2C34),
+    bg3:        Color(0xFF2A3942),
+    bg4:        Color(0xFF182229),
+    msgOut:     Color(0xFF005C4B),
+    msgIn:      Color(0xFF1F2C34),
+    text:       Color(0xFFE9EDEF),
+    text2:      Color(0xFF8696A0),
+    text3:      Color(0xFF667781),
+    green:      Color(0xFF00A884),
+    greenDark:  Color(0xFF075E54),
+    greenL:     Color(0xFF06CF9C),
+    red:        Color(0xFFFF3B30),
+    blue:       Color(0xFF53BDEB),
+    divider:    Color(0xFF2A3942),
+    reactionBg: Color(0xFF233138),
+  );
+
+  // ── Light theme instance ──────────────────────────────────────────────────
+  static const AppColors light = AppColors(
+    bg:         Color(0xFFFFFFFF),
+    bg2:        Color(0xFFF0F2F5),
+    bg3:        Color(0xFFE9EDEF),
+    bg4:        Color(0xFFD1D7DB),
+    msgOut:     Color(0xFFD9FDD3),
+    msgIn:      Color(0xFFFFFFFF),
+    text:       Color(0xFF111B21),
+    text2:      Color(0xFF54656F),
+    text3:      Color(0xFF8696A0),
+    green:      Color(0xFF00A884),
+    greenDark:  Color(0xFF075E54),
+    greenL:     Color(0xFF06CF9C),
+    red:        Color(0xFFFF3B30),
+    blue:       Color(0xFF53BDEB),
+    divider:    Color(0xFFE9EDEF),
+    reactionBg: Color(0xFFFFFFFF),
+  );
+
+  @override
+  AppColors copyWith({
+    Color? bg, Color? bg2, Color? bg3, Color? bg4,
+    Color? msgOut, Color? msgIn,
+    Color? text, Color? text2, Color? text3,
+    Color? green, Color? greenDark, Color? greenL,
+    Color? red, Color? blue, Color? divider, Color? reactionBg,
+  }) {
+    return AppColors(
+      bg:         bg         ?? this.bg,
+      bg2:        bg2        ?? this.bg2,
+      bg3:        bg3        ?? this.bg3,
+      bg4:        bg4        ?? this.bg4,
+      msgOut:     msgOut     ?? this.msgOut,
+      msgIn:      msgIn      ?? this.msgIn,
+      text:       text       ?? this.text,
+      text2:      text2      ?? this.text2,
+      text3:      text3      ?? this.text3,
+      green:      green      ?? this.green,
+      greenDark:  greenDark  ?? this.greenDark,
+      greenL:     greenL     ?? this.greenL,
+      red:        red        ?? this.red,
+      blue:       blue       ?? this.blue,
+      divider:    divider    ?? this.divider,
+      reactionBg: reactionBg ?? this.reactionBg,
+    );
+  }
+
+  @override
+  AppColors lerp(AppColors? other, double t) {
+    if (other == null) return this;
+    return AppColors(
+      bg:         Color.lerp(bg,         other.bg,         t)!,
+      bg2:        Color.lerp(bg2,        other.bg2,        t)!,
+      bg3:        Color.lerp(bg3,        other.bg3,        t)!,
+      bg4:        Color.lerp(bg4,        other.bg4,        t)!,
+      msgOut:     Color.lerp(msgOut,     other.msgOut,     t)!,
+      msgIn:      Color.lerp(msgIn,      other.msgIn,      t)!,
+      text:       Color.lerp(text,       other.text,       t)!,
+      text2:      Color.lerp(text2,      other.text2,      t)!,
+      text3:      Color.lerp(text3,      other.text3,      t)!,
+      green:      Color.lerp(green,      other.green,      t)!,
+      greenDark:  Color.lerp(greenDark,  other.greenDark,  t)!,
+      greenL:     Color.lerp(greenL,     other.greenL,     t)!,
+      red:        Color.lerp(red,        other.red,        t)!,
+      blue:       Color.lerp(blue,       other.blue,       t)!,
+      divider:    Color.lerp(divider,    other.divider,    t)!,
+      reactionBg: Color.lerp(reactionBg, other.reactionBg, t)!,
     );
   }
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-//  ThemeNotifier — holds user preference
+//  AppTheme
 // ─────────────────────────────────────────────────────────────────────────────
-class ThemeNotifier extends ChangeNotifier {
-  // null = follow system, true = dark, false = light
-  bool? _forceDark;
+class AppTheme {
+  AppTheme._();
 
-  ThemeMode get themeMode {
-    if (_forceDark == null) return ThemeMode.system;
-    return _forceDark! ? ThemeMode.dark : ThemeMode.light;
-  }
+  static const String appName = 'ChatApp';
 
-  bool? get forceDark => _forceDark;
+  static ThemeData get dark => ThemeData(
+    brightness: Brightness.dark,
+    scaffoldBackgroundColor: const Color(0xFF0B141A),
+    colorScheme: const ColorScheme.dark(
+      primary:   Color(0xFF00A884),
+      secondary: Color(0xFF06CF9C),
+      surface:   Color(0xFF1F2C34),
+      error:     Color(0xFFFF3B30),
+    ),
+    appBarTheme: const AppBarTheme(
+      backgroundColor: Color(0xFF1F2C34),
+      elevation: 0,
+      iconTheme: IconThemeData(color: Color(0xFF8696A0)),
+      titleTextStyle: TextStyle(
+        color: Color(0xFFE9EDEF),
+        fontSize: 18,
+        fontWeight: FontWeight.w600,
+      ),
+    ),
+    dividerColor: const Color(0xFF2A3942),
+    fontFamily: 'Roboto',
+    extensions: const [AppColors.dark],
+  );
 
-  void setSystem() {
-    _forceDark = null;
-    notifyListeners();
-  }
-
-  void setDark() {
-    _forceDark = true;
-    notifyListeners();
-  }
-
-  void setLight() {
-    _forceDark = false;
-    notifyListeners();
-  }
-
-  void toggle(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    _forceDark = !isDark;
-    notifyListeners();
-  }
-
-  String get label {
-    if (_forceDark == null) return 'System default';
-    return _forceDark! ? 'Dark' : 'Light';
-  }
+  static ThemeData get light => ThemeData(
+    brightness: Brightness.light,
+    scaffoldBackgroundColor: const Color(0xFFFFFFFF),
+    colorScheme: const ColorScheme.light(
+      primary:   Color(0xFF00A884),
+      secondary: Color(0xFF06CF9C),
+      surface:   Color(0xFFF0F2F5),
+      error:     Color(0xFFFF3B30),
+    ),
+    appBarTheme: const AppBarTheme(
+      backgroundColor: Color(0xFFF0F2F5),
+      elevation: 0,
+      iconTheme: IconThemeData(color: Color(0xFF54656F)),
+      titleTextStyle: TextStyle(
+        color: Color(0xFF111B21),
+        fontSize: 18,
+        fontWeight: FontWeight.w600,
+      ),
+    ),
+    dividerColor: const Color(0xFFE9EDEF),
+    fontFamily: 'Roboto',
+    extensions: const [AppColors.light],
+  );
 }
