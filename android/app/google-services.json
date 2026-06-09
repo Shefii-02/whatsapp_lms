@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "145686609522",
+    "project_id": "nexusapp-b37a7",
+    "storage_bucket": "nexusapp-b37a7.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:145686609522:android:3cb113c5c79b832d014ceb",
+        "android_client_info": {
+          "package_name": "in.univexa.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDFvZDam3wv5oZzyr1coHNt5k7v-FTJU64"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

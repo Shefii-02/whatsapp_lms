@@ -399,7 +399,7 @@ class SettingsIcon extends StatelessWidget {
   final Color?   iconColor;
 
   const SettingsIcon(this.icon,
-      {super.key, this.bg = const Color(0xFF2A3942), this.iconColor});
+      {super.key, this.bg = const Color(0xFF2A3942), this.iconColor, Color? color});
 
   @override
   Widget build(BuildContext context) {
@@ -496,7 +496,7 @@ class WABottomNav extends StatelessWidget {
   const WABottomNav({
     super.key,
     required this.currentIndex,
-    required this.onTap,
+    required this.onTap
   });
 
   static const _items = [

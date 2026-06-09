@@ -1,9 +1,13 @@
 class AppConfig {
   AppConfig._();
 
-
+// In lib/config/app_config.dart — add this line:
+  static const String supportWhatsApp = String.fromEnvironment(
+    'SUPPORT_WHATSAPP',
+    defaultValue: '+919999999999', // replace with real number
+  );
   static const String laravelUrl = 'https://univexa.in';
-
+  static const String appName = 'Nexus App';
   static const String reverbHost = '31.97.226.62';
   static const int reverbPort = 8080;
   static const bool reverbTLS = false;

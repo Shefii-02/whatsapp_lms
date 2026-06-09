@@ -1,17 +1,42 @@
 import 'dart:async';
 import 'dart:convert';
-
+import 'package:dio/dio.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+// Holds per-channel callbacks so multiple subscriptions don't overwrite each other
+class _ChannelCallbacks {
+  final Function(dynamic) onMessage;
+  final Function(dynamic) onMessageUpdated;
+  final Function(int) onMessageDeleted;
+  final Function(int) onMessageRead;
+  final Function(int, dynamic) onReactionAdded;
+  final Function(int, bool) onTyping;
+
+  const _ChannelCallbacks({
+    required this.onMessage,
+    required this.onMessageUpdated,
+    required this.onMessageDeleted,
+    required this.onMessageRead,
+    required this.onReactionAdded,
+    required this.onTyping,
+  });
+}
 
 class ReverbService {
   WebSocketChannel? _channel;
   StreamSubscription? _sub;
 
+  // FIX: was never assigned — caused null crash on every auth call
+  String? _authEndpoint;
+
   bool _connected = false;
   bool get connected => _connected;
 
   String? _socketId;
+
+  // FIX: store callbacks per channel so subscriptions don't overwrite each other
+  final Map<String, _ChannelCallbacks> _channelCallbacks = {};
 
   // ─────────────────────────────────────────────
   // CONNECT
@@ -30,8 +55,11 @@ class ReverbService {
       throw Exception("Missing auth token");
     }
 
-    final scheme = useTLS ? "wss" : "ws";
+    // FIX: assign _authEndpoint here — previously it was accepted as a param
+    // but never stored, so _getAuthSignature always received null
+    _authEndpoint = authEndpoint;
 
+    final scheme = useTLS ? "wss" : "ws";
     final url = "$scheme://$host:$port/app/$appKey";
 
     _channel = WebSocketChannel.connect(Uri.parse(url));
@@ -55,6 +83,30 @@ class ReverbService {
     _connected = true;
   }
 
+  Future<String> _getAuthSignature(
+      String authEndpoint,
+      String channelName,
+      ) async {
+    final prefs = await SharedPreferences.getInstance();
+    final token = prefs.getString('auth_token');
+
+    final response = await Dio().post(
+      authEndpoint,
+      data: {
+        'socket_id': _socketId,
+        'channel_name': channelName,
+      },
+      options: Options(
+        headers: {
+          'Authorization': 'Bearer $token',
+          'Accept': 'application/json',
+        },
+      ),
+    );
+
+    return response.data['auth'];
+  }
+
   // ─────────────────────────────────────────────
   // SUBSCRIBE PRIVATE CHANNEL
   // ─────────────────────────────────────────────
@@ -67,16 +119,35 @@ class ReverbService {
     required Function(int, dynamic) onReactionAdded,
     required Function(int, bool) onTyping,
   }) async {
+    // Guard: _authEndpoint must be set via connect() first
+    if (_authEndpoint == null) {
+      throw Exception(
+        "ReverbService not connected. Call connect() before subscribing.",
+      );
+    }
+
     final channel = "private-conversation.$conversationId";
+
+    // FIX: store callbacks keyed by channel name so multiple active
+    // subscriptions each keep their own handlers
+    _channelCallbacks[channel] = _ChannelCallbacks(
+      onMessage: onMessage,
+      onMessageUpdated: onMessageUpdated,
+      onMessageDeleted: onMessageDeleted,
+      onMessageRead: onMessageRead,
+      onReactionAdded: onReactionAdded,
+      onTyping: onTyping,
+    );
+
+    final auth = await _getAuthSignature(_authEndpoint!, channel);
 
     _send({
       "event": "pusher:subscribe",
       "data": {
         "channel": channel,
-      }
+        "auth": auth,
+      },
     });
-
-    print("📡 subscribed: $channel");
   }
 
   // ─────────────────────────────────────────────
@@ -87,10 +158,11 @@ class ReverbService {
 
     _send({
       "event": "pusher:unsubscribe",
-      "data": {
-        "channel": channel,
-      }
+      "data": {"channel": channel},
     });
+
+    // FIX: clean up stored callbacks when unsubscribing
+    _channelCallbacks.remove(channel);
 
     print("❌ unsubscribed: $channel");
   }
@@ -109,10 +181,13 @@ class ReverbService {
     try {
       final data = jsonDecode(raw);
 
-      final event = data['event'];
+      final event = data['event'] as String?;
       final payload = data['data'];
+      // FIX: read the channel field from the frame so we can look up
+      // the correct callbacks for that subscription
+      final channel = data['channel'] as String?;
 
-      print("📩 WS EVENT: $event");
+      print("📩 WS EVENT: $event  channel: $channel");
 
       switch (event) {
         case "pusher:connection_established":
@@ -120,17 +195,45 @@ class ReverbService {
           print("✅ Socket ID: $_socketId");
           break;
 
-        case "MessageSent":
-        // handle later via callback integration
+        case "message.sent":
+          final cb = channel != null ? _channelCallbacks[channel] : null;
+          if (cb == null) break;
+          final decoded = payload is String ? jsonDecode(payload) : payload;
+          cb.onMessage(decoded['message']);
           break;
 
-        case "MessageUpdated":
+        case "message.updated":
+          final cb = channel != null ? _channelCallbacks[channel] : null;
+          if (cb == null) break;
+          final decoded = payload is String ? jsonDecode(payload) : payload;
+          cb.onMessageUpdated(decoded['message']);
           break;
 
-        case "MessageDeleted":
+        case "message.deleted":
+          final cb = channel != null ? _channelCallbacks[channel] : null;
+          if (cb == null) break;
+          final decoded = payload is String ? jsonDecode(payload) : payload;
+          cb.onMessageDeleted(decoded['message_id'] as int);
           break;
 
-        case "UserTyping":
+        case "reaction.added":
+          final cb = channel != null ? _channelCallbacks[channel] : null;
+          if (cb == null) break;
+          final decoded = payload is String ? jsonDecode(payload) : payload;
+          cb.onReactionAdded(
+            decoded['message_id'] as int,
+            decoded['reactions'],
+          );
+          break;
+
+        case "user.typing":
+          final cb = channel != null ? _channelCallbacks[channel] : null;
+          if (cb == null) break;
+          final decoded = payload is String ? jsonDecode(payload) : payload;
+          cb.onTyping(
+            decoded['user_id'] as int,
+            decoded['typing'] as bool,
+          );
           break;
 
         case "pusher:error":
@@ -152,5 +255,7 @@ class ReverbService {
     _sub?.cancel();
     _channel?.sink.close();
     _connected = false;
+    // FIX: clear all stored callbacks on disconnect
+    _channelCallbacks.clear();
   }
 }

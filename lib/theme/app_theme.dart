@@ -176,7 +176,7 @@ class AppColors extends ThemeExtension<AppColors> {
 class AppTheme {
   AppTheme._();
 
-  static const String appName = 'ChatApp';
+  static const String appName = 'Nexus App';
 
   static ThemeData get dark => ThemeData(
     brightness: Brightness.dark,

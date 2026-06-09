@@ -1,105 +1,104 @@
 // lib/screens/home_shell.dart
+
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:permission_handler/permission_handler.dart';
+
+import '../services/api_service.dart';
+import '../services/permission_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/widgets.dart';
+import '../providers/auth_provider.dart';
+import '../services/call_service.dart';
+import '../services/update_service.dart';
+
 import 'chat/chats_screen.dart';
+import 'payments/payments_router.dart';
+import 'settings_screen.dart';
+import 'updates_screen.dart';
 
-// ── Stub screens (replace with real ones when ready) ──────────────────────────
-class UpdatesScreen extends StatelessWidget {
-  const UpdatesScreen({super.key});
-  @override
-  Widget build(BuildContext context) {
-    final c = AppColors.of(context);
-    return Scaffold(
-      backgroundColor: c.bg,
-      appBar: AppBar(
-        backgroundColor: c.bg2,
-        title: Text('Updates', style: TextStyle(color: c.text, fontWeight: FontWeight.bold)),
-      ),
-      body: Center(
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          const Text('📢', style: TextStyle(fontSize: 64)),
-          const SizedBox(height: 16),
-          Text('Updates coming soon', style: TextStyle(color: c.text2, fontSize: 16)),
-        ]),
-      ),
-    );
-  }
-}
-
-class PaymentsScreen extends StatelessWidget {
-  const PaymentsScreen({super.key});
-  @override
-  Widget build(BuildContext context) {
-    final c = AppColors.of(context);
-    return Scaffold(
-      backgroundColor: c.bg,
-      appBar: AppBar(
-        backgroundColor: c.bg2,
-        title: Text('Payments', style: TextStyle(color: c.text, fontWeight: FontWeight.bold)),
-      ),
-      body: Center(
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          const Text('💳', style: TextStyle(fontSize: 64)),
-          const SizedBox(height: 16),
-          Text('Payments coming soon', style: TextStyle(color: c.text2, fontSize: 16)),
-        ]),
-      ),
-    );
-  }
-}
-
-class SettingsScreen extends StatelessWidget {
-  const SettingsScreen({super.key});
-  @override
-  Widget build(BuildContext context) {
-    final c = AppColors.of(context);
-    return Scaffold(
-      backgroundColor: c.bg,
-      appBar: AppBar(
-        backgroundColor: c.bg2,
-        title: Text('Settings', style: TextStyle(color: c.text, fontWeight: FontWeight.bold)),
-      ),
-      body: Center(
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          const Text('⚙️', style: TextStyle(fontSize: 64)),
-          const SizedBox(height: 16),
-          Text('Settings coming soon', style: TextStyle(color: c.text2, fontSize: 16)),
-        ]),
-      ),
-    );
-  }
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
-//  HomeShell  –  bottom-nav host
-// ─────────────────────────────────────────────────────────────────────────────
-class HomeShell extends StatefulWidget {
+class HomeShell extends ConsumerStatefulWidget {
   const HomeShell({super.key});
 
   @override
-  State<HomeShell> createState() => _HomeShellState();
+  ConsumerState<HomeShell> createState() => _HomeShellState();
 }
 
-class _HomeShellState extends State<HomeShell> {
+class _HomeShellState extends ConsumerState<HomeShell> {
   int _currentIndex = 0;
 
   static const _screens = [
     ChatsScreen(),
     UpdatesScreen(),
-    PaymentsScreen(),
+    PaymentsRouterScreen(),
     SettingsScreen(),
   ];
 
   @override
+  void initState() {
+    super.initState();
+
+    _requestPermissions();
+    _registerDevice();
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _registerCallHandlers();
+      _checkUpdate();
+    });
+  }
+
+  Future<void> _requestPermissions() async {
+    await PermissionService.requestCallPermissions(context);
+  }
+
+  Future<void> _registerDevice() async {
+    await ApiService().registerDevice();
+    await ApiService().saveUsage();
+  }
+
+  // ── Register call accept/decline/end handlers ──────────────────────────────
+  void _registerCallHandlers() {
+    CallService.registerHandlers(
+      onAccept: (callId) async {
+        // Navigate to your call screen
+        // GoRouter.of(context).push('/call/$callId');
+        debugPrint('[Shell] Call accepted: $callId');
+      },
+      onDecline: (callId) async {
+        debugPrint('[Shell] Call declined: $callId');
+        // Optionally notify backend
+      },
+      onEnd: (callId) async {
+        debugPrint('[Shell] Call ended: $callId');
+      },
+    );
+  }
+
+  // ── Check Play Store / App Store for updates ──────────────────────────────
+  Future<void> _checkUpdate() async {
+    await UpdateService.checkForUpdate(context);
+  }
+
+  @override
   Widget build(BuildContext context) {
     final c = AppColors.of(context);
+
     return Scaffold(
       backgroundColor: c.bg,
-      body: IndexedStack(index: _currentIndex, children: _screens),
-      bottomNavigationBar: WABottomNav(
-        currentIndex: _currentIndex,
-        onTap: (i) => setState(() => _currentIndex = i),
+      body: IndexedStack(
+        index: _currentIndex,
+        children: _screens,
+      ),
+      bottomNavigationBar: Container(
+        color: c.bg2,
+        child: SafeArea(
+            child: Positioned(
+                bottom: MediaQuery.of(context).padding.bottom,
+                // height: 60,
+                child: WABottomNav(
+                  currentIndex: _currentIndex,
+                  onTap: (i) => setState(() => _currentIndex = i),
+                ))),
       ),
     );
   }

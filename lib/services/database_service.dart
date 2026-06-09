@@ -202,7 +202,7 @@ class DatabaseService {
         fileSize:      (m['fileSize'] as num?)?.toInt(),
         linkTitle:     m['linkTitle'] as String?,
         linkUrl:       m['linkUrl']   as String?,
-        replyToId:     m['replyTo']   as String?,
+        replyToId:     m['replyTo']   as int?,
         audioDuration: m['audioDuration'] as int?,
         audioWave:     audioWave,
         localPath:     m['localPath'] as String?,
