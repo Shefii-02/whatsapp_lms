@@ -14,6 +14,8 @@ import '../models/models.dart';
 import '../providers/auth_provider.dart';
 
 import '../screens/announcement_detail_screen.dart';
+import '../screens/courses/course_detail_screen.dart';
+import '../screens/courses/courses_screen.dart';
 import '../screens/splash_screen.dart';
 import '../screens/auth/welcome_screen.dart';
 import '../screens/auth/register_screen.dart';
@@ -172,11 +174,45 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/student-alert',
         builder: (context, state) {
-          final alert = state.extra as ClassAlert;
+          // Support both GoRouter `extra` (in-app nav) and
+          // Navigator `arguments` (from PushNotificationService static context)
+          final alert = (state.extra as ClassAlert?)
+              ?? (ModalRoute.of(context)?.settings.arguments as ClassAlert?);
+
+          if (alert == null) {
+            // Fallback: pop back if no alert data (shouldn't happen in production)
+            return const Scaffold(
+              body: Center(child: Text('No alert data')),
+            );
+          }
+
           return StudentAlertScreen(alert: alert);
         },
       ),
 
+      GoRoute(
+        path: '/my-courses',
+        builder: (context, state) =>
+        const CoursesScreen(),
+      ),
+
+      GoRoute(
+        path: '/courses-details',
+        builder: (context, state) {
+          final data = state.extra as Map<String, dynamic>;
+
+          return CourseDetailScreen(
+            courseId: data['courseId'],
+            courseName: data['courseName'],
+          );
+        },
+      ),
+
+      GoRoute(
+        path: '/register',
+        builder: (context, state) =>
+        const RegisterScreen(),
+      ),
     ],
   );
 });

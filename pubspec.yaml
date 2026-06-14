@@ -107,6 +107,7 @@ flutter:
   uses-material-design: true
   assets:
     - assets/sounds/
+    - assets/sounds/alarm.mp3
     - assets/icon/
 
   # To add assets to your application, add an assets section, like this:

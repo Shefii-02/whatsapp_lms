@@ -1,5 +1,6 @@
 class ClassAlert {
   final String id;
+  final int courseId;
   final String subject;
   final String teacher;
   final String className;
@@ -10,6 +11,7 @@ class ClassAlert {
 
   const ClassAlert({
     required this.id,
+    required this.courseId,
     required this.subject,
     required this.teacher,
     required this.className,

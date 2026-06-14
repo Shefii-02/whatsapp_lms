@@ -9,7 +9,7 @@
 	<key>PLIST_VERSION</key>
 	<string>1</string>
 	<key>BUNDLE_ID</key>
-	<string>com.example.dummyApp</string>
+	<string>in.univexa.app</string>
 	<key>PROJECT_ID</key>
 	<string>nexusapp-b37a7</string>
 	<key>STORAGE_BUCKET</key>
@@ -25,6 +25,6 @@
 	<key>IS_SIGNIN_ENABLED</key>
 	<true></true>
 	<key>GOOGLE_APP_ID</key>
-	<string>1:145686609522:ios:583d258e3d3923c0014ceb</string>
+	<string>1:145686609522:ios:21356f9cf39aae39014ceb</string>
 </dict>
 </plist>

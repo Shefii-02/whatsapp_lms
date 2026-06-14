@@ -57,7 +57,6 @@ class DefaultFirebaseOptions {
     projectId: 'nexusapp-b37a7',
     storageBucket: 'nexusapp-b37a7.firebasestorage.app',
   );
-
   static const FirebaseOptions ios = FirebaseOptions(
     apiKey: 'AIzaSyBh7ahhcSaFwZjIRDavLxT6xdrUdN1vIas',
     appId: '1:145686609522:ios:21356f9cf39aae39014ceb',
@@ -66,23 +65,22 @@ class DefaultFirebaseOptions {
     storageBucket: 'nexusapp-b37a7.firebasestorage.app',
     iosBundleId: 'in.univexa.app',
   );
-
   static const FirebaseOptions macos = FirebaseOptions(
     apiKey: 'AIzaSyBh7ahhcSaFwZjIRDavLxT6xdrUdN1vIas',
-    appId: '1:145686609522:ios:583d258e3d3923c0014ceb',
+    appId: '1:145686609522:ios:21356f9cf39aae39014ceb',
     messagingSenderId: '145686609522',
     projectId: 'nexusapp-b37a7',
     storageBucket: 'nexusapp-b37a7.firebasestorage.app',
-    iosBundleId: 'com.example.dummyApp',
+    iosBundleId: 'in.univexa.app',
   );
 
   static const FirebaseOptions windows = FirebaseOptions(
     apiKey: 'AIzaSyDf5zpptlLAK97FlDX6Qhj9flEvK0lHgaI',
-    appId: '1:145686609522:web:c4de0bbbf646d670014ceb',
+    appId: '1:145686609522:web:bd922592123caf72014ceb',
     messagingSenderId: '145686609522',
     projectId: 'nexusapp-b37a7',
     authDomain: 'nexusapp-b37a7.firebaseapp.com',
     storageBucket: 'nexusapp-b37a7.firebasestorage.app',
-    measurementId: 'G-RWPEDWYFFF',
+    measurementId: 'G-KQEF9RZ3MH',
   );
 }

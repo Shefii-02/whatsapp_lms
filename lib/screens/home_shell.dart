@@ -4,7 +4,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:permission_handler/permission_handler.dart';
 
+import '../providers/service_providers.dart';
 import '../services/api_service.dart';
+import '../services/fcm_service.dart';
 import '../services/permission_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/widgets.dart';
@@ -26,6 +28,7 @@ class HomeShell extends ConsumerStatefulWidget {
 
 class _HomeShellState extends ConsumerState<HomeShell> {
   int _currentIndex = 0;
+  bool _fcmInitialized = false;
 
   static const _screens = [
     ChatsScreen(),
@@ -79,6 +82,12 @@ class _HomeShellState extends ConsumerState<HomeShell> {
     await UpdateService.checkForUpdate(context);
   }
 
+  Future<void> _initFcm() async {
+    if (_fcmInitialized) return;
+    _fcmInitialized = true;
+    await FCMService.init(api: ref.read(apiServiceProvider));
+  }
+
   @override
   Widget build(BuildContext context) {
     final c = AppColors.of(context);
@@ -92,13 +101,10 @@ class _HomeShellState extends ConsumerState<HomeShell> {
       bottomNavigationBar: Container(
         color: c.bg2,
         child: SafeArea(
-            child: Positioned(
-                bottom: MediaQuery.of(context).padding.bottom,
-                // height: 60,
-                child: WABottomNav(
-                  currentIndex: _currentIndex,
-                  onTap: (i) => setState(() => _currentIndex = i),
-                ))),
+            child: WABottomNav(
+          currentIndex: _currentIndex,
+          onTap: (i) => setState(() => _currentIndex = i),
+        )),
       ),
     );
   }

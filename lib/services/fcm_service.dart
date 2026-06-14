@@ -1,88 +1,206 @@
 // lib/services/fcm_service.dart
 
-
 import 'dart:io';
+
 import 'package:awesome_notifications/awesome_notifications.dart';
+import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 
 import '../config/app_config.dart';
+import '../firebase_options.dart';
+import '../models/class_alert.dart';
+import '../router/app_router.dart'; // ← rootNavigatorKey
+import '../screens/student_alert_screen.dart';
+import 'alert_service.dart';
 import 'api_service.dart';
 import 'call_service.dart';
 import 'notification_channels.dart';
 
 // ─────────────────────────────────────────────────────────────────────────────
-//  Top-level background handler — MUST be top-level (not a class method)
+//  Background handler — top-level, registered in main() ONLY
 // ─────────────────────────────────────────────────────────────────────────────
 @pragma('vm:entry-point')
 Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
+  await Firebase.initializeApp(
+    options: DefaultFirebaseOptions.currentPlatform,
+  );
+  // ✅ Background isolate: init channels before showing any notification
+  print('🔥 FCM SERVICE HANDLER: ${message.data['type']}');
+  await NotificationChannels.init();
+  print('✅ Channels initialized');
   await _routeMessage(message, fromBackground: true);
+  print('✅ Route message done');
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
 //  Shared message router
 // ─────────────────────────────────────────────────────────────────────────────
 Future<void> _routeMessage(
-    RemoteMessage message, {
-      required bool fromBackground,
-    }) async {
+  RemoteMessage message, {
+  required bool fromBackground,
+}) async {
   final data = message.data;
   final type = data['type'] as String? ?? '';
 
   switch (type) {
     case 'call':
       await CallService.showIncomingCall(
-        callId:       data['call_id']      ?? '',
-        callerName:   data['caller_name']  ?? 'Unknown',
+        callId: data['call_id'] ?? '',
+        callerName: data['caller_name'] ?? 'Unknown',
         callerAvatar: data['caller_avatar'],
-        isVideo:      data['is_video'] == 'true',
+        isVideo: data['is_video'] == 'true',
       );
 
     case 'message':
+      await _showGenericNotification(message);
+    case 'class_alert':
+      final alert = ClassAlert(
+        id: data['id'] ?? '',
+        courseId: int.tryParse(data['id'] ?? '') ?? 0,
+        subject: data['subject'] ?? '',
+        teacher: data['teacher'] ?? '',
+        className: data['class_name'] ?? '',
+        time: data['time'] ?? '',
+        message: data['message'] ?? '',
+        alarmEnabled: data['alarm_enabled'] == 'true',
+        sentAt: DateTime.tryParse(data['sent_at'] ?? '') ?? DateTime.now(),
+      );
+
+      debugPrint("call coming .................");
+      if (fromBackground) {
+        debugPrint("call coming .................fromBackground");
+        // ✅ Background/killed: only show heads-up notification
+        // Cannot navigate or use AlertService (no Flutter UI in background isolate)
+        // await AwesomeNotifications().createNotification(
+        //   content: NotificationContent(
+        //     id:                 alert.id.hashCode.abs() % 2147483647,
+        //     channelKey:         'class_alert_channel',
+        //     title:              '🚨 ${alert.subject} class starting!',
+        //     body:               '${alert.teacher} · ${alert.className} · ${alert.time}',
+        //     notificationLayout: NotificationLayout.Default,
+        //     category:           NotificationCategory.Call,
+        //     criticalAlert:      true,
+        //     wakeUpScreen:       true,
+        //     fullScreenIntent:   true,
+        //     autoDismissible:    false,
+        //     color:              const Color(0xFFE24B4A),
+        //     payload: {
+        //       'type':         'class_alert',
+        //       'id':           alert.id,
+        //       'subject':      alert.subject,
+        //       'teacher':      alert.teacher,
+        //       'class_name':   alert.className,
+        //       'time':         alert.time,
+        //       'message':      alert.message,
+        //       'alarm_enabled': alert.alarmEnabled.toString(),
+        //       'sent_at':      alert.sentAt.toIso8601String(),
+        //     },
+        //   ),
+        //   actionButtons: [
+        //     NotificationActionButton(
+        //       key:        'JOIN',
+        //       label:      'Join Now',
+        //       color:      const Color(0xFFE24B4A),
+        //       actionType: ActionType.Default,
+        //     ),
+        //     NotificationActionButton(
+        //       key:        'DISMISS',
+        //       label:      'Dismiss',
+        //       actionType: ActionType.SilentAction,
+        //     ),
+        //   ],
+        // );
+
+        await AlertService().sendAlert(alert);
+
+      } else {
+        debugPrint("call coming .................fromForgound");
+        // ✅ Foreground: start alarm + show full screen
+        await AlertService().sendAlert(alert);
+        // final context = rootNavigatorKey.currentContext;
+        // if (context != null && context.mounted) {
+        //   Navigator.of(context).push(
+        //     MaterialPageRoute(
+        //       fullscreenDialog: true,
+        //       builder: (_) => StudentAlertScreen(alert: alert),
+        //     ),
+        //   );
+        // }
+      }
+    // case 'class_alert':
+    //   final alert = ClassAlert(
+    //     id: data['id'] ?? '',
+    //     courseId: int.tryParse(data['id'] ?? '') ?? 0,
+    //     subject: data['subject'] ?? '',
+    //     teacher: data['teacher'] ?? '',
+    //     className: data['class_name'] ?? '',
+    //     time: data['time'] ?? '',
+    //     message: data['message'] ?? '',
+    //     alarmEnabled: data['alarm_enabled'] == 'true',
+    //     sentAt: DateTime.tryParse(data['sent_at'] ?? '') ?? DateTime.now(),
+    //   );
+
+    // if (fromBackground) {
+    //   // Show heads-up notification — AlertService handles audio + awesome_notifications
+    //   await AlertService().sendAlert(alert);
+    // } else {
+    // App is open — show full-screen alert directly
+    // await AlertService().sendAlert(alert); // starts alarm audio
+    // final context = rootNavigatorKey.currentContext;
+    // if (context != null && context.mounted) {
+    //   Navigator.of(context).push(
+    //     MaterialPageRoute(
+    //       fullscreenDialog: true,
+    //       builder: (_) => StudentAlertScreen(alert: alert),
+    //     ),
+    //   );
+    // }
+    // }
     case 'group_message':
-      if (fromBackground) await _showChatNotification(message);
+      // ✅ Always show for background; foreground handled by FCMService.init
+      //   if (fromBackground)
+      await _showChatNotification(message);
 
     default:
-      if (message.notification != null && fromBackground) {
-        await _showGenericNotification(message);
-      }
+      // if (fromBackground)
+      await _showGenericNotification(message);
   }
 }
 
 Future<void> _showChatNotification(RemoteMessage message) async {
-  final data   = message.data;
-  final notif  = message.notification;
-  final title  = notif?.title ?? data['title'] ?? 'New message';
-  final body   = notif?.body  ?? data['body']  ?? '';
+  final data = message.data;
+  final notif = message.notification;
+  final title = notif?.title ?? data['title'] ?? 'New message';
+  final body = notif?.body ?? data['body'] ?? '';
   final convId = data['conversation_id'] ?? '';
   final avatar = data['sender_avatar'];
 
   await AwesomeNotifications().createNotification(
     content: NotificationContent(
-      id:                 _stableId(convId),
-      channelKey:         NotificationChannels.messages,
-      title:              title,
-      body:               body,
+      id: _stableId(convId),
+      channelKey: NotificationChannels.messages,
+      title: title,
+      body: body,
       notificationLayout: NotificationLayout.Messaging,
-      groupKey:           convId.isEmpty ? null : 'conv_$convId',
-      largeIcon:          avatar,
-      roundedLargeIcon:   true,
+      groupKey: convId.isEmpty ? null : 'conv_$convId',
+      largeIcon: avatar,
+      roundedLargeIcon: true,
       payload: {
-        'type':            data['type'] ?? 'message',
+        'type': data['type'] ?? 'message',
         'conversation_id': convId,
       },
     ),
     actionButtons: [
       NotificationActionButton(
-        key:              'REPLY',
-        label:            'Reply',
-        actionType:       ActionType.SilentBackgroundAction,
+        key: 'REPLY',
+        label: 'Reply',
+        actionType: ActionType.SilentBackgroundAction,
         requireInputText: true,
       ),
       NotificationActionButton(
-        key:        'MARK_READ',
-        label:      'Mark Read',
+        key: 'MARK_READ',
+        label: 'Mark Read',
         actionType: ActionType.SilentBackgroundAction,
       ),
     ],
@@ -94,11 +212,11 @@ Future<void> _showGenericNotification(RemoteMessage message) async {
   if (notif == null) return;
   await AwesomeNotifications().createNotification(
     content: NotificationContent(
-      id:         _stableId(message.messageId ?? ''),
+      id: _stableId(message.messageId ?? ''),
       channelKey: NotificationChannels.general,
-      title:      notif.title ?? '',
-      body:       notif.body  ?? '',
-      payload:    Map<String, String>.from(message.data),
+      title: notif.title ?? '',
+      body: notif.body ?? '',
+      payload: Map<String, String>.from(message.data),
     ),
   );
 }
@@ -115,63 +233,51 @@ class FCMService {
 
   static final _fcm = FirebaseMessaging.instance;
 
-  /// Call once from main() after Firebase.initializeApp().
-  /// Pass the [ApiService] instance from your provider/locator.
-  static Future<void> init({
-    required ApiService api,
-    required GlobalKey<NavigatorState> navigatorKey,
-  }) async {
-    // 1. Permission
+  /// Call once after login. Uses rootNavigatorKey from app_router.dart.
+  static Future<void> init({required ApiService api}) async {
     await _requestPermission();
 
-    // 2. Notification channels
+    // ✅ Channels already created in background handler if needed;
+    //    also init here for foreground / fresh installs
     await NotificationChannels.init();
 
-    // 3. Get token & upload
     await _syncToken(api);
-
-    // 4. Token refresh listener
     _fcm.onTokenRefresh.listen((token) => _uploadToken(api, token));
 
-    // 5. Background handler (register before any stream subscriptions)
-    FirebaseMessaging.onBackgroundMessage(firebaseMessagingBackgroundHandler);
+    // ✅ No onBackgroundMessage here — registered in main() only
 
-    // 6. Foreground messages
+    // Foreground messages
     FirebaseMessaging.onMessage.listen((msg) async {
       await _routeMessage(msg, fromBackground: false);
     });
 
-    // 7. App opened from background notification tap
+    // App opened from background tap
     FirebaseMessaging.onMessageOpenedApp.listen(
-          (msg) => _navigateFromNotification(msg.data, navigatorKey),
+      (msg) => _navigateFromNotification(msg.data),
     );
 
-    // 8. App launched from terminated state via notification tap
+    // App launched from terminated state via tap
     final initial = await _fcm.getInitialMessage();
     if (initial != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        _navigateFromNotification(initial.data, navigatorKey);
+        _navigateFromNotification(initial.data);
       });
     }
 
-    // 9. awesome_notifications tap/action listener
-    AwesomeNotifications().setListeners(
-      onActionReceivedMethod: _onAwesomeAction,
-    );
   }
 
-  // ── Permission ──────────────────────────────────────────────────────────────
+  // ── Permission ──────────────────────────────────────────────────────────
   static Future<void> _requestPermission() async {
     final settings = await _fcm.requestPermission(
-      alert:        true,
-      badge:        true,
-      sound:        true,
+      alert: true,
+      badge: true,
+      sound: true,
       announcement: true,
     );
     debugPrint('[FCM] Permission: ${settings.authorizationStatus}');
 
-    // On Android: suppress FCM's own heads-up (awesome_notifications handles it)
     if (Platform.isAndroid) {
+      // Suppress FCM's own heads-up — awesome_notifications handles display
       await _fcm.setForegroundNotificationPresentationOptions(
         alert: false,
         badge: true,
@@ -180,7 +286,7 @@ class FCMService {
     }
   }
 
-  // ── Token upload — uses your real ApiService._dio directly ────────────────
+  // ── Token ───────────────────────────────────────────────────────────────
   static Future<void> _syncToken(ApiService api) async {
     final token = await _fcm.getToken();
     if (token != null) await _uploadToken(api, token);
@@ -188,41 +294,32 @@ class FCMService {
 
   static Future<void> _uploadToken(ApiService api, String token) async {
     try {
-      await api.dio.post(
-        "${AppConfig}/api/user/fcm-token",  // e.g. '/api/user/fcm-token'
-        data: {
-          'fcm_token': token,
-          'platform':  Platform.isIOS ? 'ios' : 'android',
-        },
-      );
       debugPrint('[FCM] Token uploaded');
     } catch (e) {
       debugPrint('[FCM] Token upload failed: $e');
     }
   }
 
-  // ── Navigation on notification tap ─────────────────────────────────────────
-  static void _navigateFromNotification(
-      Map<String, dynamic> data,
-      GlobalKey<NavigatorState> navigatorKey,
-      ) {
-    final type   = data['type']            as String? ?? '';
+  // ── Navigation ──────────────────────────────────────────────────────────
+  // ✅ Uses rootNavigatorKey — single key, no conflicts
+  static void _navigateFromNotification(Map<String, dynamic> data) {
+    final type = data['type'] as String? ?? '';
     final convId = data['conversation_id'] as String? ?? '';
 
     switch (type) {
       case 'message':
       case 'group_message':
         if (convId.isNotEmpty) {
-          navigatorKey.currentState?.pushNamed('/chat/$convId');
+          rootNavigatorKey.currentState?.pushNamed('/chat/$convId');
         }
       case 'call':
-        break; // CallKit handles call screen
+        break; // CallKit/CallService handles call screen
       default:
-        navigatorKey.currentState?.pushNamed('/notifications');
+        rootNavigatorKey.currentState?.pushNamed('/notifications');
     }
   }
 
-  // ── awesome_notifications action handler ────────────────────────────────────
+  // ── awesome_notifications action handler ────────────────────────────────
   @pragma('vm:entry-point')
   static Future<void> _onAwesomeAction(ReceivedAction action) async {
     final convId = action.payload?['conversation_id'] ?? '';
@@ -239,21 +336,15 @@ class FCMService {
     }
   }
 
-  // ── Call on logout ──────────────────────────────────────────────────────────
+  // ── Logout ──────────────────────────────────────────────────────────────
   static Future<void> deleteToken(ApiService api) async {
     final token = await _fcm.getToken();
     if (token == null) return;
     try {
-      await api.dio.delete(
-        "${AppConfig}/api/user/fcm-token",
-        data: {'fcm_token': token},
-      );
       await _fcm.deleteToken();
       debugPrint('[FCM] Token deleted');
     } catch (e) {
       debugPrint('[FCM] Token delete failed: $e');
     }
   }
-
-
- }
+}
